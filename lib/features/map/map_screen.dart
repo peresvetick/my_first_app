@@ -1,3 +1,7 @@
+import 'package:my_first_app/features/trips/trips_screen.dart';
+import 'package:my_first_app/data/resort_catalog.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:my_first_app/features/resorts/resorts_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -24,7 +28,8 @@ import 'package:my_first_app/services/weather_service.dart';
 
 /// Карта: официальная (парки/магазины/туры) и народная (пользовательские точки).
 class MapScreen extends StatefulWidget {
-  const MapScreen({super.key});
+  const MapScreen({super.key, this.initialPlace});
+  final LatLng? initialPlace;
 
   @override
   State<MapScreen> createState() => _MapScreenState();
@@ -34,6 +39,7 @@ class _MapScreenState extends State<MapScreen> {
   /// 0 = официальная, 1 = народная
   int _mapMode = 0;
   bool _showParks = true;
+  bool _showResorts = true;
   bool _showTours = true;
   bool _showStores = true;
 
@@ -48,6 +54,7 @@ class _MapScreenState extends State<MapScreen> {
   String _placeName = 'Москва';
   WeatherSnapshot? _weatherSnap;
   bool _weatherLoading = false;
+
   /// Показывать автопредложение места один раз за сессию экрана.
   bool _suggestedOnce = false;
 
@@ -59,6 +66,9 @@ class _MapScreenState extends State<MapScreen> {
       _lat = saved.lat;
       _lng = saved.lng;
       _placeName = saved.name;
+      _loadWeather();
+    } else if (kIsWeb) {
+      // В браузере спрашиваем геолокацию после нажатия кнопки.
       _loadWeather();
     } else {
       _goToMyLocation(silent: true);
@@ -78,6 +88,7 @@ class _MapScreenState extends State<MapScreen> {
       );
     }
     final result = await _location.getCurrentLocation();
+    if (!mounted) return;
     final pos = result.position;
     if (pos == null) {
       // Graceful fallback: Москва, приложение не падает
@@ -106,15 +117,22 @@ class _MapScreenState extends State<MapScreen> {
       _lat = pos.latitude;
       _lng = pos.longitude;
       _hasLocation = true;
-      _placeName = result.fromCache ? 'Последняя известная точка' : 'Моё местоположение';
+      _placeName =
+          result.fromCache ? 'Последняя известная точка' : 'Моё местоположение';
     });
     _mapController.move(pos, 14.5);
     AppStore().setSelectedWeatherPlace(
-      WeatherPlace(name: _placeName, lat: pos.latitude, lng: pos.longitude, useDeviceLocation: true),
+      WeatherPlace(
+          name: _placeName,
+          lat: pos.latitude,
+          lng: pos.longitude,
+          useDeviceLocation: true),
     );
     if (!silent && result.fromCache && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('GPS медленный — показана последняя известная точка')),
+        const SnackBar(
+            content:
+                Text('GPS медленный — показана последняя известная точка')),
       );
     }
     await _loadWeather();
@@ -149,7 +167,10 @@ class _MapScreenState extends State<MapScreen> {
         message = 'Не удалось получить геопозицию — показана Москва.';
     }
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(message), action: action, duration: const Duration(seconds: 5)),
+      SnackBar(
+          content: Text(message),
+          action: action,
+          duration: const Duration(seconds: 5)),
     );
   }
 
@@ -257,10 +278,13 @@ class _MapScreenState extends State<MapScreen> {
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Text('Выбор города', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                  const Text('Выбор города',
+                      style:
+                          TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
                   const SizedBox(height: 12),
                   ListTile(
-                    leading: const Icon(Icons.my_location, color: AppColors.forestMid),
+                    leading: const Icon(Icons.my_location,
+                        color: AppColors.forestMid),
                     title: const Text('Моё местоположение'),
                     onTap: () {
                       Navigator.pop(ctx);
@@ -270,7 +294,8 @@ class _MapScreenState extends State<MapScreen> {
                   if (AppStore().savedCities.isNotEmpty) ...[
                     const Align(
                       alignment: Alignment.centerLeft,
-                      child: Text('Сохранённые', style: TextStyle(fontWeight: FontWeight.w700)),
+                      child: Text('Сохранённые',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
                     ),
                     SizedBox(
                       height: 44,
@@ -291,7 +316,8 @@ class _MapScreenState extends State<MapScreen> {
                                 });
                                 _mapController.move(LatLng(_lat, _lng), 12);
                                 AppStore().setSelectedWeatherPlace(
-                                  WeatherPlace(name: _placeName, lat: _lat, lng: _lng),
+                                  WeatherPlace(
+                                      name: _placeName, lat: _lat, lng: _lng),
                                 );
                                 await _loadWeather();
                               },
@@ -325,7 +351,8 @@ class _MapScreenState extends State<MapScreen> {
                           trailing: IconButton(
                             icon: const Icon(Icons.bookmark_add_outlined),
                             onPressed: () {
-                              AppStore().addSavedCity({'name': c.name, 'lat': c.lat, 'lng': c.lng});
+                              AppStore().addSavedCity(
+                                  {'name': c.name, 'lat': c.lat, 'lng': c.lng});
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('Сохранено: ${c.name}')),
                               );
@@ -342,9 +369,11 @@ class _MapScreenState extends State<MapScreen> {
                             });
                             _mapController.move(LatLng(c.lat, c.lng), 12);
                             AppStore().setSelectedWeatherPlace(
-                              WeatherPlace(name: c.name, lat: c.lat, lng: c.lng),
+                              WeatherPlace(
+                                  name: c.name, lat: c.lat, lng: c.lng),
                             );
-                            AppStore().addSavedCity({'name': c.name, 'lat': c.lat, 'lng': c.lng});
+                            AppStore().addSavedCity(
+                                {'name': c.name, 'lat': c.lat, 'lng': c.lng});
                             await _loadWeather();
                           },
                         );
@@ -366,8 +395,10 @@ class _MapScreenState extends State<MapScreen> {
     return null;
   }
 
-  LatLng _coordsOf(Map<String, dynamic> item, {required double fallbackLat, required double fallbackLng}) {
-    return LatLng(_d(item['lat']) ?? fallbackLat, _d(item['lng']) ?? fallbackLng);
+  LatLng _coordsOf(Map<String, dynamic> item,
+      {required double fallbackLat, required double fallbackLng}) {
+    return LatLng(
+        _d(item['lat']) ?? fallbackLat, _d(item['lng']) ?? fallbackLng);
   }
 
   Color _folkColor(String cat) {
@@ -429,11 +460,20 @@ class _MapScreenState extends State<MapScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('Новая точка на Народной карте', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                    const Text('Новая точка на Народной карте',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.w800)),
                     const SizedBox(height: 12),
-                    TextField(controller: titleCtrl, decoration: const InputDecoration(labelText: 'Название')),
+                    TextField(
+                        controller: titleCtrl,
+                        decoration:
+                            const InputDecoration(labelText: 'Название')),
                     const SizedBox(height: 10),
-                    TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Описание'), maxLines: 2),
+                    TextField(
+                        controller: descCtrl,
+                        decoration:
+                            const InputDecoration(labelText: 'Описание'),
+                        maxLines: 2),
                     const SizedBox(height: 10),
                     DropdownButtonFormField<String>(
                       initialValue: category,
@@ -443,8 +483,12 @@ class _MapScreenState extends State<MapScreen> {
                         'Рыбалка',
                         'Красивое место',
                         'Опасно',
-                      ].map((e) => DropdownMenuItem(value: e, child: Text(e))).toList(),
-                      onChanged: (v) => setModal(() => category = v ?? category),
+                      ]
+                          .map(
+                              (e) => DropdownMenuItem(value: e, child: Text(e)))
+                          .toList(),
+                      onChanged: (v) =>
+                          setModal(() => category = v ?? category),
                       decoration: const InputDecoration(labelText: 'Категория'),
                     ),
                     const SizedBox(height: 12),
@@ -457,23 +501,29 @@ class _MapScreenState extends State<MapScreen> {
                         if (res != null) setModal(() => picked = res);
                       },
                       icon: const Icon(Icons.map_outlined),
-                      label: Text(picked == null ? 'Указать на карте' : 'Точка выбрана ✓'),
+                      label: Text(picked == null
+                          ? 'Указать на карте'
+                          : 'Точка выбрана ✓'),
                     ),
                     const SizedBox(height: 8),
                     OutlinedButton.icon(
                       onPressed: () async {
                         final picker = ImagePicker();
-                        final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+                        final file = await picker.pickImage(
+                            source: ImageSource.gallery, imageQuality: 85);
                         if (file != null) setModal(() => imagePath = file.path);
                       },
                       icon: const Icon(Icons.photo_library_outlined),
-                      label: Text(imagePath == null ? 'Фото из галереи' : 'Фото выбрано ✓'),
+                      label: Text(imagePath == null
+                          ? 'Фото из галереи'
+                          : 'Фото выбрано ✓'),
                     ),
                     if (imagePath != null) ...[
                       const SizedBox(height: 8),
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: appImage(imagePath, height: 120, fit: BoxFit.cover),
+                        child:
+                            appImage(imagePath, height: 120, fit: BoxFit.cover),
                       ),
                     ],
                     const SizedBox(height: 16),
@@ -481,14 +531,19 @@ class _MapScreenState extends State<MapScreen> {
                       onPressed: () async {
                         if (titleCtrl.text.trim().isEmpty || picked == null) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Нужны название и точка на карте')),
+                            const SnackBar(
+                                content:
+                                    Text('Нужны название и точка на карте')),
                           );
                           return;
                         }
                         String? savedPath;
                         if (imagePath != null) {
-                          final name = 'point_${DateTime.now().millisecondsSinceEpoch}.jpg';
-                          savedPath = await persistMediaPath(imagePath!, name) ?? imagePath;
+                          final name =
+                              'point_${DateTime.now().millisecondsSinceEpoch}.jpg';
+                          savedPath =
+                              await persistMediaPath(imagePath!, name) ??
+                                  imagePath;
                         }
                         AppStore().addUserPoint({
                           'id': DateTime.now().millisecondsSinceEpoch,
@@ -504,7 +559,9 @@ class _MapScreenState extends State<MapScreen> {
                         if (ctx.mounted) Navigator.pop(ctx);
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('✅ Точка добавлена на Народную карту')),
+                            const SnackBar(
+                                content: Text(
+                                    '✅ Точка добавлена на Народную карту')),
                           );
                           setState(() => _mapMode = 1);
                           _mapController.move(picked!, 14);
@@ -522,57 +579,118 @@ class _MapScreenState extends State<MapScreen> {
     );
   }
 
-  List<Marker> _officialMarkers() {
-    final markers = <Marker>[];
-    if (_showParks) {
-      final parks = AppStore().parks;
-      for (var i = 0; i < parks.length; i++) {
-        final p = parks[i];
-        final pos = _coordsOf(p, fallbackLat: 55.75 + i * 0.012, fallbackLng: 37.61 + i * 0.01);
-        markers.add(Marker(
-          point: pos,
-          width: 48,
-          height: 48,
-          child: GestureDetector(
-            onTap: () => Navigator.push(context, natureRoute(ParkDetailScreen(park: p))),
-            child: const MapPin(emoji: '🌳', color: AppColors.forestMid),
-          ),
-        ));
-      }
+  LatLng? _officialPosition(Map<String, dynamic> item) {
+    final lat = _d(item['lat']);
+    final lng = _d(item['lng']);
+    if (lat == null ||
+        lng == null ||
+        !lat.isFinite ||
+        !lng.isFinite ||
+        lat.abs() > 90 ||
+        lng.abs() > 180) {
+      return null;
     }
-    if (_showTours) {
-      final tours = AppStore().tours;
-      for (var i = 0; i < tours.length; i++) {
-        final t = tours[i];
-        final pos = _coordsOf(t, fallbackLat: 55.76 + i * 0.012, fallbackLng: 37.63 + i * 0.01);
-        markers.add(Marker(
-          point: pos,
-          width: 48,
-          height: 48,
+    return LatLng(lat, lng);
+  }
+
+  Marker _officialMarker(
+    LatLng point, {
+    required String name,
+    required String emoji,
+    required Color color,
+    required Widget details,
+  }) =>
+      Marker(
+        point: point,
+        width: 48,
+        height: 48,
+        child: Semantics(
+          button: true,
+          label: name,
           child: GestureDetector(
-            onTap: () => Navigator.push(context, natureRoute(TourDetailScreen(tour: t))),
-            child: const MapPin(emoji: '🏕️', color: Color(0xFFE65100)),
+            onTap: () => Navigator.push(context, natureRoute(details)),
+            child: Tooltip(
+                message: name, child: MapPin(emoji: emoji, color: color)),
           ),
+        ),
+      );
+
+  List<Marker> _officialMarkers() => [
+        if (_showParks)
+          for (final park in AppStore().parks)
+            if (_officialPosition(park) case final LatLng point)
+              _officialMarker(point,
+                  name: '${park['name'] ?? 'Парк'}',
+                  emoji: '🌳',
+                  color: AppColors.forestMid,
+                  details: ParkDetailScreen(park: park)),
+        if (_showTours)
+          for (final tour in AppStore().tours)
+            if (_officialPosition(tour) case final LatLng point)
+              _officialMarker(point,
+                  name: '${tour['name'] ?? 'Тур'}',
+                  emoji: '🏕️',
+                  color: const Color(0xFFE65100),
+                  details: TourDetailScreen(tour: tour)),
+        if (_showStores)
+          for (final store in AppStore().stores)
+            if (_officialPosition(store) case final LatLng point)
+              _officialMarker(point,
+                  name: '${store['name'] ?? 'Магазин'}',
+                  emoji: '🏪',
+                  color: const Color(0xFF00695C),
+                  details: StoreDetailScreen(store: store)),
+        if (_showResorts)
+          for (final resort in resortCatalog)
+            _officialMarker(resort.position,
+                name: 'Санаторий «${resort.name}»',
+                emoji: '♨️',
+                color: const Color(0xFF6946A8),
+                details: ResortDetailsScreen(resort: resort)),
+      ];
+
+  Future<void> _openTrips({bool plans = false}) async {
+    final saved = AppStore().selectedWeatherPlace;
+    final fallback =
+        saved != null && !saved.useDeviceLocation ? saved : WeatherPlace.moscow;
+    final selected = await Navigator.push<LatLng>(
+        context,
+        natureRoute(
+          plans ? const PlansScreen() : TripsScreen(fallback: fallback),
         ));
-      }
+    if (selected == null || !mounted) return;
+    setState(() {
+      _mapMode = 0;
+      _showParks = true;
+      _showTours = true;
+      _showResorts = true;
+    });
+    _mapController.move(selected, 15);
+  }
+
+  Future<void> _openResorts() async {
+    final point = await Navigator.push<LatLng>(
+        context, natureRoute(const ResortsScreen()));
+    if (point == null || !mounted) return;
+    setState(() {
+      _mapMode = 0;
+      _showResorts = true;
+    });
+    _mapController.move(point, 16);
+  }
+
+  void _showAllOfficialPlaces() {
+    final points = _officialMarkers().map((marker) => marker.point).toList();
+    if (points.isEmpty) return;
+    if (points.every((point) => point == points.first)) {
+      _mapController.move(points.first, 15);
+      return;
     }
-    if (_showStores) {
-      final stores = AppStore().stores;
-      for (var i = 0; i < stores.length; i++) {
-        final s = stores[i];
-        final pos = _coordsOf(s, fallbackLat: 55.74 + i * 0.012, fallbackLng: 37.60 + i * 0.01);
-        markers.add(Marker(
-          point: pos,
-          width: 48,
-          height: 48,
-          child: GestureDetector(
-            onTap: () => Navigator.push(context, natureRoute(StoreDetailScreen(store: s))),
-            child: const MapPin(emoji: '🏪', color: Color(0xFF00695C)),
-          ),
-        ));
-      }
-    }
-    return markers;
+    _mapController.fitCamera(CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints(points),
+      padding: const EdgeInsets.all(48),
+      maxZoom: 15,
+    ));
   }
 
   List<Marker> _folkMarkers(List<Map<String, dynamic>> points) {
@@ -584,7 +702,8 @@ class _MapScreenState extends State<MapScreen> {
         width: 48,
         height: 48,
         child: GestureDetector(
-          onTap: () => Navigator.push(context, natureRoute(UserPointDetailScreen(point: p))),
+          onTap: () => Navigator.push(
+              context, natureRoute(UserPointDetailScreen(point: p))),
           onLongPress: AppStore().userName == 'albert'
               ? () {
                   AppStore().deleteUserPoint(p['id'] as int);
@@ -610,31 +729,79 @@ class _MapScreenState extends State<MapScreen> {
                 children: [
                   const Text(
                     'NatureHub',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: AppColors.forest),
+                    style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.forest),
                   ),
                   const Spacer(),
                   IconButton(
                     tooltip: 'Слои',
                     onPressed: () => showDialog(
                       context: context,
-                      builder: (_) => AlertDialog(
-                        title: const Text('Слои официальной карты'),
-                        content: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            SwitchListTile(title: const Text('Парки'), value: _showParks, onChanged: (v) => setState(() => _showParks = v)),
-                            SwitchListTile(title: const Text('Туры'), value: _showTours, onChanged: (v) => setState(() => _showTours = v)),
-                            SwitchListTile(title: const Text('Магазины'), value: _showStores, onChanged: (v) => setState(() => _showStores = v)),
-                          ],
-                        ),
-                        actions: [TextButton(onPressed: () => Navigator.pop(context), child: const Text('OK'))],
+                      builder: (dialogContext) => StatefulBuilder(
+                        builder: (context, refreshDialog) {
+                          void changeLayer(VoidCallback update) {
+                            setState(update);
+                            refreshDialog(() {});
+                          }
+
+                          return AlertDialog(
+                            title: const Text('Слои официальной карты'),
+                            content: SingleChildScrollView(
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  SwitchListTile(
+                                    title: const Text('Парки'),
+                                    value: _showParks,
+                                    onChanged: (value) =>
+                                        changeLayer(() => _showParks = value),
+                                  ),
+                                  SwitchListTile(
+                                    title: const Text('Туры'),
+                                    value: _showTours,
+                                    onChanged: (value) =>
+                                        changeLayer(() => _showTours = value),
+                                  ),
+                                  SwitchListTile(
+                                    title: const Text('Магазины'),
+                                    value: _showStores,
+                                    onChanged: (value) =>
+                                        changeLayer(() => _showStores = value),
+                                  ),
+                                  SwitchListTile(
+                                    title: const Text('Санатории'),
+                                    value: _showResorts,
+                                    onChanged: (value) =>
+                                        changeLayer(() => _showResorts = value),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            actions: [
+                              if (isOfficial)
+                                TextButton(
+                                  onPressed: () {
+                                    Navigator.pop(dialogContext);
+                                    _showAllOfficialPlaces();
+                                  },
+                                  child: const Text('Показать все точки'),
+                                ),
+                              TextButton(
+                                onPressed: () => Navigator.pop(dialogContext),
+                                child: const Text('Готово'),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ),
                     icon: const Icon(Icons.layers_outlined),
                   ),
                   IconButton(
                     tooltip: 'SOS',
-                    onPressed: () => showSosSheet(context, lat: _lat, lng: _lng),
+                    onPressed: () => showSosSheet(context),
                     icon: Icon(Icons.sos, color: Colors.red.shade700),
                   ),
                 ],
@@ -674,6 +841,26 @@ class _MapScreenState extends State<MapScreen> {
                 ],
               ),
             ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () => _openTrips(),
+                      icon: const Icon(Icons.explore_outlined),
+                      label: const Text('Куда поехать сегодня?'),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  IconButton.filledTonal(
+                    tooltip: 'Мои планы',
+                    onPressed: () => _openTrips(plans: true),
+                    icon: const Icon(Icons.bookmarks_outlined),
+                  ),
+                ],
+              ),
+            ),
             if (isOfficial)
               SizedBox(
                 height: 44,
@@ -681,14 +868,25 @@ class _MapScreenState extends State<MapScreen> {
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   children: [
-                    _QuickChip(label: 'Магазины', onTap: () => Navigator.push(context, natureRoute(const StoresScreen()))),
-                    _QuickChip(label: 'Парки', onTap: () => Navigator.push(context, natureRoute(const ParksScreen()))),
-                    _QuickChip(label: 'Туры', onTap: () => Navigator.push(context, natureRoute(const ToursScreen()))),
+                    _QuickChip(
+                        label: 'Магазины',
+                        onTap: () => Navigator.push(
+                            context, natureRoute(const StoresScreen()))),
+                    _QuickChip(
+                        label: 'Парки',
+                        onTap: () => Navigator.push(
+                            context, natureRoute(const ParksScreen()))),
+                    _QuickChip(
+                        label: 'Туры',
+                        onTap: () => Navigator.push(
+                            context, natureRoute(const ToursScreen()))),
+                    _QuickChip(label: 'Санатории', onTap: _openResorts),
                     _QuickChip(
                       label: 'Прогулки',
                       onTap: () => Navigator.push(
                         context,
-                        natureRoute(const CategoryPlacesScreen(category: 'walk', title: 'Прогулки')),
+                        natureRoute(const CategoryPlacesScreen(
+                            category: 'walk', title: 'Прогулки')),
                       ),
                     ),
                   ],
@@ -701,22 +899,28 @@ class _MapScreenState extends State<MapScreen> {
                   borderRadius: BorderRadius.circular(AppRadii.lg),
                   child: Stack(
                     children: [
-                      ValueListenableBuilder<List<Map<String, dynamic>>>(
-                        valueListenable: isOfficial ? AppStore().parksNotifier : AppStore().userMapPointsNotifier,
-                        builder: (_, __, ___) {
-                          // Слушаем и stores/tours через rebuild setState на переключателях
+                      AnimatedBuilder(
+                        animation: Listenable.merge([
+                          AppStore().parksNotifier,
+                          AppStore().storesNotifier,
+                          AppStore().toursNotifier,
+                          AppStore().userMapPointsNotifier,
+                        ]),
+                        builder: (_, __) {
                           final markers = isOfficial
                               ? _officialMarkers()
                               : _folkMarkers(AppStore().userMapPoints);
                           return FlutterMap(
                             mapController: _mapController,
                             options: MapOptions(
-                              initialCenter: LatLng(_lat, _lng),
+                              initialCenter:
+                                  widget.initialPlace ?? LatLng(_lat, _lng),
                               initialZoom: 12,
                             ),
                             children: [
                               TileLayer(
-                                urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                                urlTemplate:
+                                    'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
                                 userAgentPackageName: 'com.naturehub.app',
                               ),
                               MarkerClusterLayerWidget(
@@ -729,20 +933,27 @@ class _MapScreenState extends State<MapScreen> {
                                         point: LatLng(_lat, _lng),
                                         width: 44,
                                         height: 44,
-                                        child: const MapPin(emoji: '📍', color: Color(0xFF1565C0)),
+                                        child: const MapPin(
+                                            emoji: '📍',
+                                            color: Color(0xFF1565C0)),
                                       ),
                                     ...markers,
                                   ],
-                                  builder: (context, clusterMarkers) => Container(
+                                  builder: (context, clusterMarkers) =>
+                                      Container(
                                     alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: isOfficial ? AppColors.forestMid : const Color(0xFFD97706),
+                                      color: isOfficial
+                                          ? AppColors.forestMid
+                                          : const Color(0xFFD97706),
                                       shape: BoxShape.circle,
                                       boxShadow: AppShadows.soft(context),
                                     ),
                                     child: Text(
                                       '${clusterMarkers.length}',
-                                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+                                      style: const TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.bold),
                                     ),
                                   ),
                                 ),
@@ -750,14 +961,6 @@ class _MapScreenState extends State<MapScreen> {
                             ],
                           );
                         },
-                      ),
-                      // Подписка на stores/tours тоже
-                      ValueListenableBuilder(
-                        valueListenable: AppStore().storesNotifier,
-                        builder: (_, __, ___) => ValueListenableBuilder(
-                          valueListenable: AppStore().toursNotifier,
-                          builder: (_, __, ___) => const SizedBox.shrink(),
-                        ),
                       ),
                       Positioned(
                         right: 12,
@@ -782,7 +985,8 @@ class _MapScreenState extends State<MapScreen> {
                             FloatingActionButton.small(
                               heroTag: 'route',
                               backgroundColor: const Color(0xFF6A1B9A),
-                              onPressed: () => Navigator.push(context, natureRoute(const RoutePlannerScreen())),
+                              onPressed: () => Navigator.push(context,
+                                  natureRoute(const RoutePlannerScreen())),
                               child: const Icon(Icons.route),
                             ),
                             const SizedBox(height: 8),
@@ -791,7 +995,7 @@ class _MapScreenState extends State<MapScreen> {
                               heroTag: 'sos_map',
                               backgroundColor: Colors.red.shade700,
                               foregroundColor: Colors.white,
-                              onPressed: () => showSosSheet(context, lat: _lat, lng: _lng),
+                              onPressed: () => showSosSheet(context),
                               child: const Icon(Icons.sos),
                             ),
                           ],
@@ -814,7 +1018,11 @@ class _ModeChip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final Color color;
-  const _ModeChip({required this.label, required this.selected, required this.onTap, required this.color});
+  const _ModeChip(
+      {required this.label,
+      required this.selected,
+      required this.onTap,
+      required this.color});
 
   @override
   Widget build(BuildContext context) {
@@ -833,7 +1041,9 @@ class _ModeChip extends StatelessWidget {
             child: Text(
               label,
               style: TextStyle(
-                color: selected ? Colors.white : Theme.of(context).textTheme.bodyLarge?.color,
+                color: selected
+                    ? Colors.white
+                    : Theme.of(context).textTheme.bodyLarge?.color,
                 fontWeight: FontWeight.w700,
               ),
             ),

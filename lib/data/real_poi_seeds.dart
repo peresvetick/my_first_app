@@ -1,4 +1,7 @@
+import 'package:my_first_app/data/regional_catalog.dart';
 /// Реальные точки интереса по России для официальной карты NatureHub.
+
+import 'package:my_first_app/data/moscow_catalog.dart';
 
 const kDataVersion = 3;
 
@@ -9,7 +12,7 @@ List<Map<String, dynamic>> defaultParks() => [
         'address': 'Москва / Московская область',
         'description':
             'Национальный парк у Москвы: смешанные леса, лоси, болота и пешие маршруты. Удобен для однодневных выходов из города.',
-        'image': '🌲',
+        'image': 'assets/images/catalog/losiny.webp',
         'category': 'Национальный парк',
         'hours': 'Круглые сутки (по зонам)',
         'lat': 55.84,
@@ -21,7 +24,7 @@ List<Map<String, dynamic>> defaultParks() => [
         'address': 'Краснодарский край, Сочи',
         'description':
             'Горы, водопады, реликтовые леса и тропы от моря к Кавказу. Популярны маршруты к Ореховским водопадам и Ахцу.',
-        'image': '🌲',
+        'image': 'assets/images/catalog/sochi.webp',
         'category': 'Национальный парк',
         'hours': 'По сезону маршрутов',
         'lat': 43.68,
@@ -33,7 +36,7 @@ List<Map<String, dynamic>> defaultParks() => [
         'address': 'Калининградская область',
         'description':
             'Узкая песчаная коса между Балтикой и Куршским заливом. Дюны, орнитология, экотропы и смотровые площадки.',
-        'image': '🌲',
+        'image': 'assets/images/catalog/curonian.webp',
         'category': 'Национальный парк',
         'hours': 'По расписанию парка',
         'lat': 55.1530,
@@ -45,12 +48,14 @@ List<Map<String, dynamic>> defaultParks() => [
         'address': 'Архангельская область',
         'description':
             'Озёра, северодвинские деревни, деревянные часовни и маршруты по Кенозерью.',
-        'image': '🌲',
+        'image': 'assets/images/catalog/kenozero.webp',
         'category': 'Национальный парк',
         'hours': 'Посещение по правилам парка',
         'lat': 62.0780,
         'lng': 38.1870,
       },
+      ...moscowParkSeeds(),
+      ...regionalParkSeeds(),
     ];
 
 List<Map<String, dynamic>> defaultStores() => [
@@ -60,7 +65,7 @@ List<Map<String, dynamic>> defaultStores() => [
         'address': 'Москва, ТЦ «Европейский», пл. Киевского Вокзала, 2',
         'rating': 4.7,
         'reviews': 3200,
-        'image': '🏪',
+        'image': 'assets/images/catalog/hiking.webp',
         'category': 'Спорт',
         'hours': '10:00–22:00',
         'phone': '+7 (800) 700-59-59',
@@ -74,7 +79,7 @@ List<Map<String, dynamic>> defaultStores() => [
         'address': 'Москва, ул. Профсоюзная, 129А',
         'rating': 4.9,
         'reviews': 156,
-        'image': '🏪',
+        'image': 'assets/images/catalog/fishing.webp',
         'category': 'Рыбалка',
         'hours': '09:00–21:00',
         'phone': '+7 (495) 987-65-43',
@@ -82,6 +87,8 @@ List<Map<String, dynamic>> defaultStores() => [
         'lat': 55.6778,
         'lng': 37.5622,
       },
+      ...moscowStoreSeeds(),
+      ...regionalStoreSeeds(),
     ];
 
 List<Map<String, dynamic>> defaultTours() => [
@@ -93,7 +100,7 @@ List<Map<String, dynamic>> defaultTours() => [
         'price': 'от 1 500 ₽',
         'duration': '1 день',
         'category': 'Поход выходного дня',
-        'image': '🌲',
+        'image': 'assets/images/catalog/losiny.webp',
         'lat': 55.84,
         'lng': 37.78,
       },
@@ -105,7 +112,7 @@ List<Map<String, dynamic>> defaultTours() => [
         'price': 'от 3 500 ₽',
         'duration': '1–2 дня',
         'category': 'Горный туризм',
-        'image': '🌲',
+        'image': 'assets/images/catalog/sochi.webp',
         'lat': 43.68,
         'lng': 39.88,
       },
@@ -117,10 +124,11 @@ List<Map<String, dynamic>> defaultTours() => [
         'price': 'от 2 200 ₽',
         'duration': '1 день',
         'category': 'Экскурсия',
-        'image': '🌲',
+        'image': 'assets/images/catalog/curonian.webp',
         'lat': 55.1530,
         'lng': 20.8530,
       },
+      ...regionalTourSeeds(),
     ];
 
 /// Сообщения по умолчанию для групповых чатов (3–5 шт. на группу).

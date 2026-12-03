@@ -4,6 +4,7 @@ import 'package:my_first_app/data/app_store.dart';
 import 'package:my_first_app/utils/app_image.dart';
 import 'package:my_first_app/utils/persist_path.dart';
 import 'package:my_first_app/features/map/map_picker_screen.dart';
+import 'place_reports_screen.dart';
 
 class AdminScreen extends StatelessWidget {
   const AdminScreen({super.key});
@@ -19,6 +20,7 @@ class AdminScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Card(child: ListTile(leading: const Icon(Icons.flag_outlined), title: const Text('Ошибки мест'), subtitle: const Text('Обращения и результаты проверки'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PlaceReportsScreen())))),
             const Text(
               'Добавить контент',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),

@@ -10,6 +10,7 @@ import 'package:my_first_app/features/admin/admin_screens.dart';
 import 'package:my_first_app/features/auth/login_screen.dart';
 import 'package:my_first_app/features/learn/learn_screens.dart';
 import 'package:my_first_app/features/sos/sos_sheet.dart';
+import 'package:my_first_app/features/learn/travel_passport.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -74,6 +75,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         padding: const EdgeInsets.all(16),
         child: Column(
           children: [
+            ListTile(leading: const Icon(Icons.public), title: const Text('Мои открытия и регионы'), trailing: const Icon(Icons.chevron_right), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const TravelPassportScreen()))),
             ValueListenableBuilder<String?>(
               valueListenable: AppStore().userAvatarPathNotifier,
               builder: (_, path, __) => ValueListenableBuilder<String>(
@@ -304,7 +306,7 @@ ValueListenableBuilder<String>(
               margin: const EdgeInsets.only(bottom: 10),
               child: ListTile(
                 leading: const Icon(Icons.school, color: Colors.purple),
-                title: const Text('📚 Расширить кругозор'),
+                title: const Text('📚 Паспорт исследователя'),
                 subtitle: const Text('Курсы и тесты по выживанию'),
                 trailing: const Icon(Icons.arrow_forward_ios, size: 16),
                 onTap: () => Navigator.push(

@@ -1,3 +1,6 @@
+import 'package:my_first_app/data/models/trip_place.dart';
+import 'package:my_first_app/data/regional_catalog.dart';
+import 'package:my_first_app/data/demo_feed_seeds.dart';
 import 'package:flutter/foundation.dart';
 import 'package:hive_flutter/hive_flutter.dart';
 
@@ -12,6 +15,92 @@ class AppStore {
   AppStore._internal();
 
   late Box _box;
+  final packingNotifier = ValueNotifier<List<String>>([]);
+  Future<void> togglePackingItem(String key) async {
+    final previous = packingNotifier.value;
+    packingNotifier.value = previous.contains(key)
+        ? previous.where((v) => v != key).toList()
+        : [...previous, key];
+    try {
+      await _save();
+    } catch (_) {
+      packingNotifier.value = previous;
+      rethrow;
+    }
+  }
+
+  final visitsNotifier = ValueNotifier<Map<String, Map<String, dynamic>>>({});
+  final placeReportsNotifier = ValueNotifier<List<Map<String, dynamic>>>([]);
+
+  /// Отметка посещения — запись пользователя, а не подтверждение геолокацией.
+  Future<void> markVisited(TripPlace place, String region) async {
+    final previous = visitsNotifier.value;
+    visitsNotifier.value = {
+      ...previous,
+      place.key: {
+        ...place.toMap(),
+        'region': region.trim(),
+        'visitedAt': DateTime.now().toIso8601String()
+      }
+    };
+    try {
+      await _save();
+    } catch (_) {
+      visitsNotifier.value = previous;
+      rethrow;
+    }
+  }
+
+  Future<void> reportPlace(String key, String name, String reason) async {
+    if (placeReportsNotifier.value
+        .any((r) => r['key'] == key && r['status'] == 'open')) return;
+    final previous = placeReportsNotifier.value;
+    placeReportsNotifier.value = [
+      ...previous,
+      {
+        'id': DateTime.now().microsecondsSinceEpoch,
+        'key': key,
+        'name': name,
+        'reason': reason,
+        'status': 'open',
+        'author': userName
+      }
+    ];
+    try {
+      await _save();
+    } catch (_) {
+      placeReportsNotifier.value = previous;
+      rethrow;
+    }
+  }
+
+  Future<void> resolvePlaceReport(int id) async {
+    if (userName != 'albert') throw StateError('Нет прав администратора');
+    final previous = placeReportsNotifier.value;
+    placeReportsNotifier.value = [
+      for (final report in previous)
+        if (report['id'] == id) {...report, 'status': 'resolved'} else report
+    ];
+    try {
+      await _save();
+    } catch (_) {
+      placeReportsNotifier.value = previous;
+      rethrow;
+    }
+  }
+
+  /// Заметки и даты поездок хранятся отдельно: формат сохранённых мест прежний.
+  Map<String, String> tripNotes = {};
+  Future<void> setTripNote(String key, String note) async {
+    final previous = tripNotes;
+    tripNotes = {...tripNotes, key: note};
+    try {
+      await _save();
+    } catch (_) {
+      tripNotes = previous;
+      rethrow;
+    }
+  }
 
   String userName = 'Исследователь';
   String userAvatar = '🌲';
@@ -24,8 +113,10 @@ class AppStore {
   bool isDarkMode = false;
   double fontSizeMultiplier = 1.0;
   String localeCode = 'ru';
+
   /// Пресет оформления: forest | mountains | ocean | space | minimal.
   String themePreset = 'forest';
+
   /// Уведомления для групп (локальная настройка, без push).
   bool groupNotificationsEnabled = true;
   List<Map<String, dynamic>> groups = [];
@@ -59,7 +150,13 @@ class AppStore {
         }
       ]
     },
-    {'id': 101, 'nick': 'РыбакДВ', 'avatar': '🎣', 'bio': 'Рыбалка — жизнь', 'posts': []}
+    {
+      'id': 101,
+      'nick': 'РыбакДВ',
+      'avatar': '🎣',
+      'bio': 'Рыбалка — жизнь',
+      'posts': []
+    }
   ];
 
   final Map<int, List<Map<String, dynamic>>> storeReviews = {
@@ -86,8 +183,10 @@ class AppStore {
   final groupNotificationsNotifier = ValueNotifier<bool>(true);
   final groupsNotifier = ValueNotifier<List<Map<String, dynamic>>>([]);
   final channelsNotifier = ValueNotifier<List<Map<String, dynamic>>>([]);
-  final groupChatsNotifier = ValueNotifier<Map<int, List<Map<String, dynamic>>>>({});
+  final groupChatsNotifier =
+      ValueNotifier<Map<int, List<Map<String, dynamic>>>>({});
   final feedPostsNotifier = ValueNotifier<List<Map<String, dynamic>>>([]);
+  final plannedPlacesNotifier = ValueNotifier<List<TripPlace>>([]);
   final testResultsNotifier = ValueNotifier<Map<String, TestResult>>({});
   final userHashtagsNotifier = ValueNotifier<List<String>>([]);
   final storesNotifier = ValueNotifier<List<Map<String, dynamic>>>([]);
@@ -113,6 +212,22 @@ class AppStore {
 
   Future<void> init() async {
     _box = Hive.box('app_data');
+    final packing = _box.get('packingChecklist');
+    packingNotifier.value =
+        packing is List ? packing.whereType<String>().toList() : [];
+    final rawVisits = _box.get('explorerVisits');
+    visitsNotifier.value = {
+      if (rawVisits is Map)
+        for (final entry in rawVisits.entries)
+          if (entry.value is Map)
+            '${entry.key}': Map<String, dynamic>.from(entry.value as Map)
+    };
+    final rawReports = _box.get('placeReports');
+    placeReportsNotifier.value = [
+      if (rawReports is List)
+        for (final report in rawReports.whereType<Map>())
+          Map<String, dynamic>.from(report)
+    ];
 
     // Миграция официальных POI на реальные данные (без сброса ленты/профиля)
     await migrateToLatest();
@@ -125,11 +240,14 @@ class AppStore {
     userAge = _box.get('userAge') as int?;
     userAvatarPath = _box.get('userAvatarPath') as String?;
     final rawHobbies = _box.get('userHobbies');
-    userHobbies = rawHobbies is List ? rawHobbies.map((e) => '$e').toList() : [];
-    fontSizeMultiplier = (_box.get('fontSizeMultiplier', defaultValue: 1.0) as num).toDouble();
+    userHobbies =
+        rawHobbies is List ? rawHobbies.map((e) => '$e').toList() : [];
+    fontSizeMultiplier =
+        (_box.get('fontSizeMultiplier', defaultValue: 1.0) as num).toDouble();
     localeCode = _box.get('localeCode', defaultValue: 'ru');
     themePreset = _box.get('themePreset', defaultValue: 'forest') as String;
-    groupNotificationsEnabled = _box.get('groupNotificationsEnabled', defaultValue: true) as bool;
+    groupNotificationsEnabled =
+        _box.get('groupNotificationsEnabled', defaultValue: true) as bool;
     userBioNotifier.value = userBio;
     userNickNotifier.value = userNick;
     userCityNotifier.value = userCity;
@@ -189,8 +307,12 @@ class AppStore {
       },
     ];
     final groupsList =
-        (rawGroups == null || (rawGroups is List && rawGroups.isEmpty)) ? defaultGroups : rawGroups;
-    groups = (groupsList as List).map((item) => Map<String, dynamic>.from(item as Map)).toList();
+        (rawGroups == null || (rawGroups is List && rawGroups.isEmpty))
+            ? defaultGroups
+            : rawGroups;
+    groups = (groupsList as List)
+        .map((item) => Map<String, dynamic>.from(item as Map))
+        .toList();
 
     final rawPosts = _box.get('feedPosts');
     final defaultPosts = [
@@ -227,24 +349,36 @@ class AppStore {
         'likedByUser': false
       },
     ];
-    final postsList =
-        (rawPosts == null || (rawPosts is List && rawPosts.isEmpty)) ? defaultPosts : rawPosts;
-    feedPosts = (postsList as List).map((item) {
+    final postsList = rawPosts is List ? rawPosts : defaultPosts;
+    feedPosts = postsList.map((item) {
       final post = Map<String, dynamic>.from(item as Map);
       if (post['comments'] != null) {
-        post['comments'] =
-            (post['comments'] as List).map((c) => Map<String, dynamic>.from(c as Map)).toList();
+        post['comments'] = (post['comments'] as List)
+            .map((c) => Map<String, dynamic>.from(c as Map))
+            .toList();
       }
       return post;
     }).toList();
 
+    // Добавляем подборку один раз, не меняя записи и реакции пользователя.
+    if (_box.get('demoFeedAdded') != true) {
+      if (rawPosts == null || feedPosts.isNotEmpty) {
+        final ids = feedPosts.map((post) => post['id']).toSet();
+        feedPosts.addAll(demoFeedPosts().where((post) => ids.add(post['id'])));
+        await _box.put('feedPosts', feedPosts);
+      }
+      await _box.put('demoFeedAdded', true);
+    }
+
     final rawChats = _box.get('groupChats');
     final seededChats = defaultGroupChats();
-    final chatsMap =
-        (rawChats == null || (rawChats is Map && rawChats.isEmpty)) ? seededChats : rawChats;
+    final chatsMap = (rawChats == null || (rawChats is Map && rawChats.isEmpty))
+        ? seededChats
+        : rawChats;
     groupChats = (chatsMap as Map).map((key, value) {
-      final messages =
-          (value as List).map((msg) => Map<String, dynamic>.from(msg as Map)).toList();
+      final messages = (value as List)
+          .map((msg) => Map<String, dynamic>.from(msg as Map))
+          .toList();
       final id = key is int ? key : int.tryParse('$key') ?? 0;
       return MapEntry(id, messages);
     });
@@ -256,18 +390,40 @@ class AppStore {
     groupChatsNotifier.value = groupChats;
     feedPostsNotifier.value = feedPosts;
 
-    stores = _readMapList(_box.get('stores'), fallback: defaultStores());
+    // Дополняем существующий каталог один раз, сохраняя правки администратора.
+    if (_box.get('moscowCatalogAdded') != true) {
+      await _appendCatalogSeeds(
+          'stores',
+          defaultStores().where(
+              (item) => item['id'] as int >= 3 && item['id'] as int <= 12));
+      await _appendCatalogSeeds(
+          'parks',
+          defaultParks().where(
+              (item) => item['id'] as int >= 105 && item['id'] as int <= 114));
+      await _box.put('moscowCatalogAdded', true);
+    }
+
+    if (_box.get('regionalCatalogAdded') != true) {
+      await _appendCatalogSeeds('stores', regionalStoreSeeds());
+      await _appendCatalogSeeds('parks', regionalParkSeeds());
+      await _appendCatalogSeeds('tours', regionalTourSeeds());
+      await _box.put('regionalCatalogAdded', true);
+    }
+
+    stores = _readCatalog('stores', defaultStores());
     storesNotifier.value = stores;
 
-    tours = _readMapList(_box.get('tours'), fallback: defaultTours());
+    tours = _readCatalog('tours', defaultTours());
     toursNotifier.value = tours;
 
-    parks = _readMapList(_box.get('parks'), fallback: defaultParks());
+    parks = _readCatalog('parks', defaultParks());
     parksNotifier.value = parks;
 
     final rawUserPoints = _box.get('userMapPoints');
     if (rawUserPoints != null && rawUserPoints is List) {
-      userMapPoints = rawUserPoints.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+      userMapPoints = rawUserPoints
+          .map((e) => Map<String, dynamic>.from(e as Map))
+          .toList();
     }
     userMapPointsNotifier.value = userMapPoints;
 
@@ -276,6 +432,19 @@ class AppStore {
       userHashtags = rawHashtags.map((e) => '$e').toList();
     }
     userHashtagsNotifier.value = List.from(userHashtags);
+
+    final rawPlans = _box.get('plannedPlaces');
+    final rawNotes = _box.get('tripNotes');
+    if (rawNotes is Map) {
+      tripNotes = {
+        for (final entry in rawNotes.entries) '${entry.key}': '${entry.value}'
+      };
+    }
+    plannedPlacesNotifier.value = [
+      if (rawPlans is List)
+        for (final entry in rawPlans.whereType<Map>())
+          if (TripPlace.fromMap(entry) case final TripPlace place) place,
+    ];
 
     final rawTestResults = _box.get('testResults');
     if (rawTestResults != null && rawTestResults is List) {
@@ -294,7 +463,8 @@ class AppStore {
 
     final rawWeatherPlace = _box.get('selectedWeatherPlace');
     if (rawWeatherPlace != null && rawWeatherPlace is Map) {
-      selectedWeatherPlace = WeatherPlace.fromMap(Map<String, dynamic>.from(rawWeatherPlace));
+      selectedWeatherPlace =
+          WeatherPlace.fromMap(Map<String, dynamic>.from(rawWeatherPlace));
     }
     selectedWeatherPlaceNotifier.value = selectedWeatherPlace;
   }
@@ -314,11 +484,45 @@ class AppStore {
     return source.map((key, value) => MapEntry(key.toString(), value));
   }
 
-  List<Map<String, dynamic>> _readMapList(dynamic raw, {required List<Map<String, dynamic>> fallback}) {
+  List<Map<String, dynamic>> _readMapList(dynamic raw,
+      {required List<Map<String, dynamic>> fallback}) {
     if (raw == null || raw is! List || raw.isEmpty) {
       return fallback.map((e) => Map<String, dynamic>.from(e)).toList();
     }
     return raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
+  }
+
+  Future<void> _appendCatalogSeeds(
+    String key,
+    Iterable<Map<String, dynamic>> additions,
+  ) async {
+    final raw = _box.get(key);
+    if (raw is! List || raw.isEmpty) return;
+    final items = _readMapList(raw, fallback: []);
+    final ids = items.map((item) => item['id']).toSet();
+    items.addAll(additions.where((item) => ids.add(item['id'])));
+    await _box.put(key, items);
+  }
+
+  // Добавляем обложки к старым карточкам при чтении Hive.
+  // Пользовательские фото и пустые после очистки разделы сохраняются.
+  List<Map<String, dynamic>> _readCatalog(
+    String key,
+    List<Map<String, dynamic>> defaults,
+  ) {
+    final raw = _box.get(key);
+    if (raw is List && raw.isEmpty) return [];
+    final items = _readMapList(raw, fallback: defaults);
+    final byId = {for (final item in defaults) item['id']: item};
+    for (final item in items) {
+      final seed = byId[item['id']];
+      if (seed == null || item['name'] != seed['name']) continue;
+      final image = item['image'];
+      if (image == null || image == '🌲' || image == '🏪' || image == '🏕️') {
+        item['image'] = seed['image'];
+      }
+    }
+    return items;
   }
 
   /// Обновляет официальные POI (и чаты-сиды) до актуальной версии.
@@ -351,7 +555,8 @@ class AppStore {
     stores = storesSeed.map((e) => Map<String, dynamic>.from(e)).toList();
     tours = toursSeed.map((e) => Map<String, dynamic>.from(e)).toList();
     groupChats = chatsSeed.map(
-      (k, v) => MapEntry(k, v.map((m) => Map<String, dynamic>.from(m)).toList()),
+      (k, v) =>
+          MapEntry(k, v.map((m) => Map<String, dynamic>.from(m)).toList()),
     );
     parksNotifier.value = List.from(parks);
     storesNotifier.value = List.from(stores);
@@ -368,6 +573,10 @@ class AppStore {
   }
 
   Future<void> _save() async {
+    await _box.put('packingChecklist', packingNotifier.value);
+    await _box.put('explorerVisits', visitsNotifier.value);
+    await _box.put('placeReports', placeReportsNotifier.value);
+    await _box.put('tripNotes', tripNotes);
     await _box.put('userName', userName);
     await _box.put('userAvatar', userAvatar);
     await _box.put('isDarkMode', isDarkMode);
@@ -515,7 +724,8 @@ class AppStore {
     return owner == userName || owner == userNick || owner == communityOwnerKey;
   }
 
-  bool canDeleteCommunity(Map<String, dynamic> item) => canManageCommunity(item);
+  bool canDeleteCommunity(Map<String, dynamic> item) =>
+      canManageCommunity(item);
 
   bool isChannelItem(Map<String, dynamic> item) {
     if (item['type'] == 'channel') return true;
@@ -552,7 +762,11 @@ class AppStore {
     bool isChannel = false,
   }) async {
     if (isChannel) {
-      await addChannel(name: name, description: description, avatar: avatar, isPublic: isPublic);
+      await addChannel(
+          name: name,
+          description: description,
+          avatar: avatar,
+          isPublic: isPublic);
       return;
     }
     groups.add({
@@ -740,7 +954,8 @@ class AppStore {
       'likedByUser': false,
       'mediaAspect': mediaAspect,
       'media': media,
-      if (media.isNotEmpty && media.first['type'] == 'image') 'image': media.first['path'],
+      if (media.isNotEmpty && media.first['type'] == 'image')
+        'image': media.first['path'],
     };
 
     feedPosts.insert(0, newPost);
@@ -837,7 +1052,8 @@ class AppStore {
     final entry = <String, dynamic>{
       'user': 'Вы',
       'message': message,
-      'time': '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
+      'time':
+          '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}',
     };
     if (isSticker) entry['isSticker'] = true;
     if (isVoice) {
@@ -855,50 +1071,83 @@ class AppStore {
     storeMessages[storeId]!.add({
       'from': 'Вы',
       'message': message,
-      'time': '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}'
+      'time':
+          '${DateTime.now().hour}:${DateTime.now().minute.toString().padLeft(2, '0')}'
     });
   }
 
   void addStoreReview(int storeId, String user, String text, int rating) {
     if (!storeReviews.containsKey(storeId)) storeReviews[storeId] = [];
-    storeReviews[storeId]!
-        .add({'user': user, 'text': text, 'rating': rating, 'date': 'Только что'});
+    storeReviews[storeId]!.add(
+        {'user': user, 'text': text, 'rating': rating, 'date': 'Только что'});
   }
 
   Map<String, dynamic>? findUserByNick(String nick) {
     try {
-      return users.firstWhere((u) => u['nick'].toLowerCase().contains(nick.toLowerCase()));
+      return users.firstWhere(
+          (u) => u['nick'].toLowerCase().contains(nick.toLowerCase()));
     } catch (e) {
       return null;
     }
   }
 
-  void saveTestResult(String courseId, int correct, int total) {
-    final percentage = (correct / total) * 100;
-    final passed = percentage >= 80;
-    final result = TestResult(
-      courseId: courseId,
-      correctAnswers: correct,
-      totalQuestions: total,
-      percentage: percentage,
-      passed: passed,
-      completedAt: DateTime.now(),
-    );
-    testResults[courseId] = result;
-    testResultsNotifier.value = Map.from(testResults);
-    if (passed) {
-      final hashtagKey = hashtagKeyForCourse(courseId);
-      addHashtag(hashtagKey);
+  Future<void> togglePlannedPlace(TripPlace place) async {
+    final current = plannedPlacesNotifier.value;
+    final exists = current.any((entry) => entry.key == place.key);
+    final next = [
+      ...current.where((entry) => entry.key != place.key),
+      if (!exists) place,
+    ];
+    plannedPlacesNotifier.value = next;
+    try {
+      await _box.put(
+          'plannedPlaces', next.map((entry) => entry.toMap()).toList());
+    } catch (_) {
+      if (identical(plannedPlacesNotifier.value, next)) {
+        plannedPlacesNotifier.value = current;
+      }
+      rethrow;
     }
-    _save();
+  }
+
+  Future<void> saveTestResult(String courseId, int correct, int total) async {
+    if (total <= 0 || correct < 0 || correct > total) return;
+    final percentage = (correct / total) * 100;
+    final passed = correct * 5 >= total * 4;
+    final previous = testResults[courseId];
+    if (previous == null || percentage > previous.percentage) {
+      testResults[courseId] = TestResult(
+        courseId: courseId,
+        correctAnswers: correct,
+        totalQuestions: total,
+        percentage: percentage,
+        passed: passed,
+        completedAt: DateTime.now(),
+      );
+      testResultsNotifier.value = Map.from(testResults);
+    }
+    final hashtagKey = hashtagKeyForCourse(courseId);
+    if (passed && !userHashtags.contains(hashtagKey)) {
+      userHashtags.add(hashtagKey);
+      userHashtagsNotifier.value = List.from(userHashtags);
+    }
+    await _box.putAll({
+      'testResults':
+          testResults.values.map((result) => result.toMap()).toList(),
+      'userHashtags': List<String>.of(userHashtags),
+    });
   }
 
   /// Публичный ключ достижения по названию курса.
   String hashtagKeyForCourse(String courseId) {
     final id = courseId.toLowerCase();
-    if (id.contains('выживание') || id.contains('заблудился') || id.contains('лес')) return 'survival';
+    if (id.contains('выживание') ||
+        id.contains('заблудился') ||
+        id.contains('лес')) return 'survival';
     if (id.contains('рыбалка') || id.contains('рыб')) return 'fishing';
-    if (id.contains('растения') || id.contains('борщевик') || id.contains('гриб')) return 'plants';
+    if (id.contains('растения') ||
+        id.contains('борщевик') ||
+        id.contains('гриб')) return 'plants';
     if (id.contains('эколог') || id.contains('безопасн')) return 'eco';
     return 'survival';
   }

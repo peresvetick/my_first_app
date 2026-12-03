@@ -1,0 +1,38 @@
+NatureHub — лицензии фотографий
+Изображения уменьшены и сохранены в WebP. Отображение может обрезать края.
+
+losiny.webp — «Осенний лес Лосиного Острова», DeingeL
+https://commons.wikimedia.org/wiki/File:Осенний_лес_Лосиного_Острова.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+sochi.webp — «Агурский водопад, город Сочи», Blooming soul
+https://commons.wikimedia.org/wiki/File:Агурский_водопад,_город_Сочи.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+curonian.webp — «Берег Куршского залива», Marina Torgashova
+https://commons.wikimedia.org/wiki/File:Берег_Куршского_залива.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+kenozero.webp — «Кенозерский национальный парк (48)», Жиляев Евгений
+https://commons.wikimedia.org/wiki/File:Кенозерский_национальный_парк_(48).jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+hiking.webp — A backpack with trekking poles and shoes, SGrabarczuk (WMF)
+https://commons.wikimedia.org/wiki/File:A_backpack_with_trekking_poles_and_shoes.jpg
+https://creativecommons.org/licenses/by-sa/4.0/
+
+fishing.webp — Fly fishing rods, Waldemarpaetz / Troutster.com
+https://commons.wikimedia.org/wiki/File:Fly_fishing_rods.JPG
+https://creativecommons.org/licenses/by/3.0/
+
+Обложки региональных прогулок — иллюстрации по лицензии Unsplash.
+https://unsplash.com/license
+regional-forest.webp: https://unsplash.com/photos/wGT_QP61GPY
+regional-lake.webp: https://unsplash.com/photos/XLWxxS18IVg
+regional-shore.webp: https://unsplash.com/photos/aEffF3f9YcI
+
+Сменяющаяся обложка главной — фотографии природы, Unsplash License:
+https://unsplash.com/license
+home/mountains.webp: https://images.unsplash.com/photo-1464822759023-fed622ff2c3b
+home/waterfall.webp: https://images.unsplash.com/photo-1432405972618-c60b0225b8f9
+home/sunset.webp: https://images.unsplash.com/photo-1472120435266-53107fd0c44a

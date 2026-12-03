@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'package:my_first_app/utils/app_image_impl.dart'
-    if (dart.library.html) 'package:my_first_app/utils/app_image_web.dart' as impl;
+    if (dart.library.html) 'package:my_first_app/utils/app_image_web.dart'
+    as impl;
 
 /// Картинка по пути: emoji / http(s) / blob / локальный файл (не на web).
 Widget appImage(
@@ -11,6 +12,17 @@ Widget appImage(
   double? height,
   Widget? fallback,
 }) {
+  if (path != null && path.startsWith('assets/images/')) {
+    return Image.asset(
+      path,
+      fit: fit,
+      width: width,
+      height: height,
+      errorBuilder: (_, __, ___) =>
+          fallback ??
+          const Center(child: Icon(Icons.image_not_supported_outlined)),
+    );
+  }
   return impl.buildAppImage(
     path,
     fit: fit,

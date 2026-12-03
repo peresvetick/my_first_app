@@ -229,14 +229,14 @@ class _EarthLayersFeedState extends State<_EarthLayersFeed> {
             return Align(
               alignment: Alignment.center,
               child: SizedBox(
-                width: width * 0.8,
+                width: width.clamp(0, 720) * 0.9,
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 12),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.92),
                     borderRadius: BorderRadius.circular(AppRadii.md),
                   ),
-                  child: _FeedPostCard(post: posts[i]),
+                  child: _FeedPostCard(key: ValueKey(posts[i]['id']), post: posts[i]),
                 ),
               ),
             );
@@ -249,7 +249,7 @@ class _EarthLayersFeedState extends State<_EarthLayersFeed> {
 
 class _FeedPostCard extends StatefulWidget {
   final Map<String, dynamic> post;
-  const _FeedPostCard({required this.post});
+  const _FeedPostCard({super.key, required this.post});
 
   @override
   State<_FeedPostCard> createState() => _FeedPostCardState();
